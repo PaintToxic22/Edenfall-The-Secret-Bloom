@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>💋 Beso a Escondidas — Hazbin Hotel</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: #06001a;
+    overflow: hidden;
+    font-family: 'Crimson Pro', serif;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    width:100vw; height:100vh;
+  }
+
+  /* ── VIDEO BG ── */
+  #bgVideo {
+    position:fixed; inset:0;
+    width:100%; height:100%;
+    object-fit:cover; z-index:0;
+    opacity:0.52;
+    filter:brightness(.62) saturate(1.25);
+  }
+  #bgOverlay {
+    position:fixed; inset:0;
+    background:linear-gradient(to bottom,
+      rgba(5,0,18,.4) 0%,
+      rgba(5,0,18,.14) 38%,
+      rgba(5,0,18,.52) 78%,
+      rgba(5,0,18,.92) 100%);
+    z-index:1;
+  }
+
+  /* ── CANVAS ── */
+  #gameCanvas { position:fixed; inset:0; z-index:2; pointer-events:none; }
+
+  /* ── CHARACTER SPRITE ── */
+  #characterWrap {
+    position:fixed;
+    bottom: clamp(108px,22vw,172px);
+    left:50%; transform:translateX(-50%);
+    z-index:5; display:none; pointer-events:none;
+    transition: filter 0.25s;
+  }
+  #characterSprite {
+    width: clamp(190px,44vw,440px);
+    height:auto; display:block;
+    filter: drop-shadow(0 6px 28px rgba(255,180,80,.22));
+    transition: filter 0.3s;
+  }
+  #characterSprite.flash { filter: drop-shadow(0 0 30px rgba(255,60,60,.9)); }
+
+  /* ── SCREENS ── */
+  .screen {
+    position:fixed; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    text-align:center; z-index:40; padding:20px;
+  }
+  .screen.hidden { display:none !important; }
+
+  /* INTRO */
+  #introScreen { background:rgba(4,0,14,.84); backdrop-filter:blur(8px); }
+  .logo-emoji { font-size:clamp(44px,10vw,88px); display:block; animation:floatY 2.5s ease-in-out infinite; }
+  @keyframes floatY { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  .logo-title {
+    font-family:'Cinzel Decorative',serif;
+    font-size:clamp(22px,6vw,62px);
+    font-weight:900; color:#ffd700;
+    text-shadow:0 0 35px rgba(255,180,0,.7),0 0 70px rgba(255,100,0,.3);
+    line-height:1.1; margin-bottom:5px;
+  }
+  .logo-sub {
+    font-style:italic; font-size:clamp(12px,2.8vw,20px);
+    color:rgba(200,170,255,.85); letter-spacing:3px; margin-bottom:22px;
+  }
+  .story-box {
+    max-width:490px;
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(200,150,255,.22);
+    border-radius:18px; padding:20px 26px; margin-bottom:24px;
+    backdrop-filter:blur(12px);
+  }
+  .story-box p { font-size:clamp(13px,2.4vw,16.5px); color:rgba(235,215,255,.92); line-height:1.85; font-style:italic; }
+  .hl  { color:#ffd700; font-style:normal; }
+  .hl2 { color:#ff99dd; font-style:normal; }
+
+  .btn-primary {
+    font-family:'Cinzel Decorative',serif;
+    font-size:clamp(13px,2.8vw,18px);
+    letter-spacing:2px; color:#08001a;
+    background:linear-gradient(135deg,#ffd700,#ff8c00);
+    border:none; border-radius:50px;
+    padding:clamp(13px,3vw,17px) clamp(28px,7vw,56px);
+    cursor:pointer;
+    box-shadow:0 0 28px rgba(255,165,0,.5),0 4px 14px rgba(0,0,0,.5);
+    transition:transform .15s,box-shadow .15s;
+  }
+  .btn-primary:hover { transform:scale(1.07); box-shadow:0 0 48px rgba(255,165,0,.75); }
+  .btn-primary:active { transform:scale(0.96); }
+  .howto-tips { margin-top:14px; font-size:clamp(11px,2vw,14px); color:rgba(180,150,220,.7); letter-spacing:1px; line-height:1.75; }
+
+  /* LEVEL UP */
+  #levelupScreen { background:rgba(10,2,34,.93); backdrop-filter:blur(14px); }
+  .lu-badge { font-family:'Cinzel Decorative',serif; font-size:clamp(10px,2.2vw,14px); color:#ffd700; letter-spacing:4px; margin-bottom:7px; opacity:.7; }
+  .lu-title { font-family:'Cinzel Decorative',serif; font-size:clamp(20px,5.5vw,50px); color:#fff; text-shadow:0 0 28px rgba(255,200,100,.6); margin-bottom:7px; }
+  .lu-desc  { font-style:italic; font-size:clamp(13px,2.3vw,17px); color:rgba(200,180,255,.82); margin-bottom:20px; max-width:420px; }
+  .lu-sprite { width:clamp(130px,28vw,250px); height:auto; margin-bottom:18px; filter:drop-shadow(0 0 18px rgba(255,200,100,.4)); border-radius:12px; }
+  .stars-row { font-size:clamp(22px,5.5vw,42px); margin-bottom:22px; letter-spacing:8px; }
+
+  /* GAME OVER */
+  #gameoverScreen { background:rgba(28,2,2,.95); backdrop-filter:blur(14px); }
+  .go-sprite { width:clamp(150px,36vw,300px); height:auto; margin-bottom:16px; filter:drop-shadow(0 0 24px rgba(255,50,50,.45)); border-radius:12px; }
+  .go-title { font-family:'Cinzel Decorative',serif; font-size:clamp(22px,6.5vw,56px); color:#ff4444; text-shadow:0 0 36px rgba(255,50,0,.8); margin-bottom:9px; }
+  .go-sub   { font-style:italic; font-size:clamp(13px,2.5vw,18px); color:rgba(210,150,150,.88); margin-bottom:28px; }
+
+  /* WIN */
+  #winScreen { background:rgba(2,12,28,.95); backdrop-filter:blur(14px); }
+  .win-sprite { width:clamp(150px,36vw,300px); height:auto; margin-bottom:16px; filter:drop-shadow(0 0 28px rgba(255,215,0,.5)); border-radius:12px; animation:floatY 2s ease-in-out infinite; }
+  .win-title { font-family:'Cinzel Decorative',serif; font-size:clamp(20px,5.5vw,50px); color:#ffd700; text-shadow:0 0 40px rgba(255,200,0,.9); margin-bottom:8px; line-height:1.2; }
+  .win-sub   { font-style:italic; font-size:clamp(13px,2.5vw,17px); color:rgba(200,220,255,.85); margin-bottom:8px; }
+  .score-disp { font-family:'Cinzel Decorative',serif; font-size:clamp(14px,3.5vw,24px); color:#ffd700; margin-bottom:30px; }
+
+  /* HUD */
+  #hud {
+    position:fixed; top:0; left:0; right:0;
+    display:none; justify-content:space-between; align-items:flex-start;
+    padding:clamp(10px,3vw,18px) clamp(14px,4vw,24px);
+    z-index:20; pointer-events:none;
+  }
+  #heartsDisplay { font-size:clamp(20px,5vw,32px); letter-spacing:4px; }
+  #levelLabel {
+    font-family:'Cinzel Decorative',serif;
+    font-size:clamp(9px,1.9vw,12.5px); color:rgba(255,210,100,.88);
+    letter-spacing:2px; text-align:right; line-height:1.6;
+  }
+  #scoreLabel {
+    position:fixed; top:clamp(50px,10vw,70px); right:clamp(14px,4vw,24px);
+    font-family:'Cinzel Decorative',serif;
+    font-size:clamp(10px,2vw,13px); color:rgba(255,215,100,.72);
+    z-index:20; pointer-events:none; letter-spacing:1px; display:none;
+  }
+
+  /* KISS BTN */
+  #kissBtn {
+    position:fixed;
+    bottom:clamp(16px,4vw,34px);
+    left:50%; transform:translateX(-50%);
+    font-family:'Cinzel Decorative',serif;
+    font-size:clamp(14px,3.5vw,20px);
+    letter-spacing:2px; color:#fff;
+    background:linear-gradient(135deg,rgba(180,20,100,.9),rgba(100,10,60,.9));
+    border:2px solid rgba(255,120,180,.5);
+    border-radius:50px;
+    padding:clamp(13px,3vw,17px) clamp(30px,8vw,62px);
+    cursor:pointer; z-index:30; backdrop-filter:blur(8px);
+    box-shadow:0 0 26px rgba(255,50,120,.4),0 4px 14px rgba(0,0,0,.5);
+    transition:transform .15s,box-shadow .2s,background .2s;
+    display:none; white-space:nowrap;
+  }
+  #kissBtn.safe {
+    background:linear-gradient(135deg,rgba(220,30,130,.98),rgba(140,10,80,.98));
+    border-color:rgba(255,160,210,.9);
+    box-shadow:0 0 48px rgba(255,80,160,.78),0 4px 18px rgba(0,0,0,.5);
+    animation:pulsBtn .75s ease-in-out infinite;
+  }
+  #kissBtn:active { transform:translateX(-50%) scale(.95); }
+  @keyframes pulsBtn { 0%,100%{transform:translateX(-50%) scale(1)} 50%{transform:translateX(-50%) scale(1.07)} }
+
+  /* PROGRESS */
+  #progressWrap {
+    position:fixed; bottom:clamp(76px,16vw,116px);
+    left:50%; transform:translateX(-50%);
+    width:clamp(175px,44vw,305px);
+    display:none; z-index:25; pointer-events:none;
+  }
+  #progressLabel { font-style:italic; font-size:clamp(12px,2.4vw,15px); color:rgba(255,190,220,.92); text-align:center; margin-bottom:5px; letter-spacing:2px; }
+  #progressBar { height:10px; background:rgba(255,255,255,.1); border-radius:6px; border:1px solid rgba(255,100,180,.3); overflow:hidden; }
+  #progressFill { height:100%; background:linear-gradient(90deg,#ff69b4,#ff1493); border-radius:6px; width:0%; transition:width .05s linear; box-shadow:0 0 12px rgba(255,100,180,.65); }
+
+  /* MESSAGES */
+  #safeMsg {
+    position:fixed; top:27%; left:50%; transform:translateX(-50%);
+    font-family:'Cinzel Decorative',serif; font-size:clamp(14px,4vw,34px);
+    color:#00ffaa; text-shadow:0 0 20px #00ff88; z-index:22; pointer-events:none;
+    display:none; text-align:center; letter-spacing:2px;
+    animation:pulsAlpha .9s ease-in-out infinite;
+  }
+  #dangerMsg {
+    position:fixed; top:27%; left:50%; transform:translateX(-50%);
+    font-family:'Cinzel Decorative',serif; font-size:clamp(13px,3.5vw,28px);
+    color:#ff9900; text-shadow:0 0 16px rgba(255,120,0,.8); z-index:22;
+    pointer-events:none; display:none; text-align:center; letter-spacing:1px;
+  }
+  @keyframes pulsAlpha { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+  /* FLASH OVERLAY */
+  #flashOverlay { position:fixed; inset:0; z-index:35; pointer-events:none; background:rgba(255,30,30,0); transition:background .1s; }
+
+  /* LEVEL TOAST */
+  #levelToast {
+    position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-family:'Cinzel Decorative',serif; font-size:clamp(18px,5vw,44px);
+    color:#ffd700; text-shadow:0 0 30px rgba(255,200,0,.8);
+    z-index:28; pointer-events:none; display:none; text-align:center; letter-spacing:2px; line-height:1.4;
+  }
+
+  /* MUSIC BTN */
+  #musicBtn {
+    position:fixed; bottom:clamp(16px,4vw,34px); right:clamp(14px,3vw,22px);
+    font-size:clamp(18px,4vw,24px);
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+    border-radius:50%; width:44px; height:44px;
+    cursor:pointer; z-index:35; backdrop-filter:blur(8px);
+    color:rgba(255,230,180,.92); transition:background .2s;
+    display:none; align-items:center; justify-content:center;
+  }
+  #musicBtn:hover { background:rgba(255,255,255,.18); }
+</style>
+</head>
+<body>
+
+<!-- VIDEO BACKGROUND -->
+<video id="bgVideo" autoplay muted loop playsinline>
+  <source src="video/VIDEO.mp4" type="video/mp4">
+</video>
+<div id="bgOverlay"></div>
+
+<!-- CANVAS (stars, guards, particles) -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- CHARACTER SPRITE (animated states) -->
+<div id="characterWrap">
+  <img id="characterSprite" src="imagenes/Normal.png" alt="Adán y Lucifer">
+</div>
+
+<!-- ══════════ SCREENS ══════════ -->
+
+<!-- INTRO -->
+<div class="screen" id="introScreen">
+  <span class="logo-emoji">💋</span>
+  <div class="logo-title">Beso a Escondidas</div>
+  <div class="logo-sub">✦ &nbsp; El Edén tiene ojos &nbsp; ✦</div>
+  <div class="story-box">
+    <p>
+      En los luminosos jardines del <span class="hl">Edén</span>,
+      el encantador <span class="hl">Lucifer</span> y el primer hombre
+      <span class="hl">Adán</span> comparten un secreto que el Cielo no puede conocer.<br><br>
+      Pero la severa <span class="hl2">Sera</span> y sus ángeles guardianes
+      vigilan cada rincón del Paraíso sin descanso.<br><br>
+      Espera el instante perfecto... ¡y roba ese beso prohibido!
+    </p>
+  </div>
+  <button class="btn-primary" onclick="startGame()">✦ &nbsp; Comenzar &nbsp; ✦</button>
+  <div class="howto-tips">
+    💡 Pulsa <strong>BESAR</strong> cuando el círculo brille en <span style="color:#00ffaa">verde</span><br>
+    ❤️ 3 vidas · 5 niveles · ¡Que el Cielo no os vea!
+  </div>
+</div>
+
+<!-- LEVEL UP -->
+<div class="screen hidden" id="levelupScreen">
+  <div class="lu-badge" id="luBadge">NIVEL SUPERADO</div>
+  <div class="lu-title" id="luTitle">¡Beso Robado!</div>
+  <div class="lu-desc"  id="luDesc">Nadie vio nada...</div>
+  <img  class="lu-sprite" id="luSprite" src="imagenes/Ganaste.png" alt="ganaste">
+  <div  class="stars-row" id="luStars">⭐⭐⭐</div>
+  <button class="btn-primary" onclick="nextLevel()">Siguiente ›</button>
+</div>
+
+<!-- GAME OVER -->
+<div class="screen hidden" id="gameoverScreen">
+  <img class="go-sprite" src="imagenes/Atrapados.png" alt="Atrapados">
+  <div class="go-title">¡DESCUBIERTOS!</div>
+  <div class="go-sub" id="goDesc">¡Sera os ha atrapado en el acto!</div>
+  <div style="font-size:clamp(13px,2.5vw,17px);color:rgba(200,150,150,.75);margin-bottom:30px;" id="goScore"></div>
+  <button class="btn-primary" onclick="restartGame()" style="background:linear-gradient(135deg,#cc2222,#880000);">
+    Intentar de Nuevo
+  </button>
+</div>
+
+<!-- WIN -->
+<div class="screen hidden" id="winScreen">
+  <img class="win-sprite" src="imagenes/Ganaste.png" alt="Ganaste">
+  <div class="win-title">¡Amor del Edén!</div>
+  <div class="win-sub">Habéis burlado a la mismísima Sera y a todo el Cielo.</div>
+  <div class="win-sub" style="font-size:clamp(12px,2.2vw,16px);color:rgba(180,200,255,.7);margin-bottom:16px;">
+    El secreto de Adán y Lucifer quedará grabado en la eternidad.
+  </div>
+  <div class="score-disp" id="winScore">Puntuación: 0</div>
+  <button class="btn-primary" onclick="restartGame()">Jugar de Nuevo ✦</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="heartsDisplay">❤️❤️❤️</div>
+  <div id="levelLabel">NIVEL 1<br><span style="font-size:.8em;opacity:.7" id="lvlNameHud">El Jardín Secreto</span></div>
+</div>
+<div id="scoreLabel">0 pts</div>
+
+<!-- MUSIC BTN -->
+<button id="musicBtn" onclick="toggleMusic()" title="Música">🎵</button>
+
+<!-- KISS BTN -->
+<button id="kissBtn">💋 &nbsp; BESAR</button>
+
+<!-- PROGRESS BAR -->
+<div id="progressWrap">
+  <div id="progressLabel">Robando el beso...</div>
+  <div id="progressBar"><div id="progressFill"></div></div>
+</div>
+
+<!-- MESSAGES -->
+<div id="safeMsg">¡AHORA! 💚</div>
+<div id="dangerMsg">⚠️ ¡PELIGRO! ⚠️</div>
+
+<!-- FLASH OVERLAY -->
+<div id="flashOverlay"></div>
+
+<!-- LEVEL TOAST -->
+<div id="levelToast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  BESO A ESCONDIDAS — Hazbin Hotel Edition
+//  Assets: imagenes/{Normal,Confundido,sobresalto,Beso,Ganaste,Atrapados}.png
+//          video/VIDEO.mp4   |   Music/Whispering Stars.mp3
+// ══════════════════════════════════════════════════════════════
+
+/* ── AUDIO ──────────────────────────────────────────────── */
+const bgAudio = new Audio('Music/Whispering Stars.mp3');
+bgAudio.loop = true; bgAudio.volume = 0.42;
+let musicMuted = false;
+function toggleMusic() {
+  musicMuted = !musicMuted; bgAudio.muted = musicMuted;
+  document.getElementById('musicBtn').textContent = musicMuted ? '🔇' : '🎵';
+}
+function tryPlayMusic() { bgAudio.play().catch(()=>{}); }
+
+/* ── CANVAS ─────────────────────────────────────────────── */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', ()=>{ resize(); buildStars(); });
+resize();
+
+/* ── SPRITE MANAGER ─────────────────────────────────────── */
+const SPRITES = {
+  normal:     'imagenes/Normal.png',
+  confundido: 'imagenes/Confundido.png',
+  sobresalto: 'imagenes/sobresalto.png',
+  beso:       'imagenes/Beso.png',
+  ganaste:    'imagenes/Ganaste.png',
+  atrapados:  'imagenes/Atrapados.png',
+};
+// Preload
+Object.values(SPRITES).forEach(src => { const i=new Image(); i.src=src; });
+
+const charWrap = document.getElementById('characterWrap');
+const charImg  = document.getElementById('characterSprite');
+let curSprite = 'normal';
+
+function setSprite(key, flash=false) {
+  if (curSprite === key && !flash) return;
+  curSprite = key;
+  charImg.src = SPRITES[key];
+  if (flash) {
+    charImg.classList.add('flash');
+    setTimeout(()=>charImg.classList.remove('flash'), 300);
+  }
+}
+
+/* ── LEVELS ─────────────────────────────────────────────── */
+const LEVELS = [
+  {
+    name:'El Jardín Secreto',
+    storyDesc:'Un ángel menor custodia los senderos de rosas.',
+    nextDesc: '¡Nadie os vio! El amor florece en el Edén.',
+    guards:[{xFrac:.15,yFrac:.70,speed:1.1,rMin:.05,rMax:.42,isSera:false}],
+    kissDuration:145, hasEye:false,
+  },
+  {
+    name:'Los Jardines de Sera',
+    storyDesc:'La propia Sera patrulla junto a un serafín.',
+    nextDesc: '¡Burlaste a la misma Sera! Increíble audacia.',
+    guards:[
+      {xFrac:.12,yFrac:.70,speed:1.42,rMin:.04,rMax:.42,isSera:true},
+      {xFrac:.88,yFrac:.70,speed:1.20,rMin:.58,rMax:.96,isSera:false}
+    ],
+    kissDuration:112, hasEye:false,
+  },
+  {
+    name:'El Ojo del Cielo',
+    storyDesc:'El Ojo Divino se abre sobre el Edén.',
+    nextDesc: '¡Ni el Ojo de Dios pudo deteneros!',
+    guards:[{xFrac:.14,yFrac:.68,speed:1.68,rMin:.04,rMax:.44,isSera:true}],
+    kissDuration:90, hasEye:true,
+  },
+  {
+    name:'Juicio de los Serafines',
+    storyDesc:'Sera, dos serafines y el Ojo Divino. Sin piedad.',
+    nextDesc: 'Imposible... pero lo lograste.',
+    guards:[
+      {xFrac:.10,yFrac:.64,speed:1.82,rMin:.03,rMax:.40,isSera:true },
+      {xFrac:.90,yFrac:.64,speed:1.62,rMin:.60,rMax:.97,isSera:false},
+      {xFrac:.50,yFrac:.35,speed:1.32,rMin:.26,rMax:.74,isSera:false}
+    ],
+    kissDuration:76, hasEye:true,
+  },
+  {
+    name:'El Veredicto Final',
+    storyDesc:'Todo el Cielo os vigila. Un solo instante de eternidad.',
+    nextDesc: '¡Amor eterno en el Paraíso! El Edén jamás olvidará.',
+    guards:[
+      {xFrac:.10,yFrac:.65,speed:2.25,rMin:.02,rMax:.40,isSera:true },
+      {xFrac:.90,yFrac:.65,speed:2.02,rMin:.60,rMax:.98,isSera:false},
+      {xFrac:.50,yFrac:.31,speed:1.72,rMin:.24,rMax:.76,isSera:false}
+    ],
+    kissDuration:58, hasEye:true,
+  }
+];
+
+/* ── GAME STATE ─────────────────────────────────────────── */
+const G = {
+  phase:'intro', level:1, hearts:3, score:0, frame:0,
+  guards:[], godEye:null,
+  stars:[], particles:[], floatingHearts:[],
+  isKissing:false, kissProgress:0,
+  kissSuccess:false, caught:false, caughtTimer:0,
+  safeToKiss:false, nearDanger:false,
+  bgOffset:0, toastTimer:0,
+};
+
+/* ── STARS ──────────────────────────────────────────────── */
+function buildStars() {
+  G.stars = Array.from({length:170},()=>({
+    x:Math.random()*W, y:Math.random()*H*.72,
+    r:Math.random()*1.7+.3,
+    tw:Math.random()*Math.PI*2, ts:Math.random()*.022+.006
+  }));
+}
+
+/* ── INIT LEVEL ─────────────────────────────────────────── */
+function initLevel(idx) {
+  const lv = LEVELS[idx];
+  const sc = Math.min(W/900,1.4)*(W<500?.85:1);
+  G.guards = lv.guards.map(g=>({
+    x:g.xFrac*W, y:g.yFrac*H,
+    speed:g.speed*sc, rMin:g.rMin*W, rMax:g.rMax*W,
+    dir:1, facing:'right', watching:false, isSera:g.isSera,
+    wingT:Math.random()*Math.PI*2, alertPulse:0
+  }));
+  G.godEye = lv.hasEye ? {
+    state:'closed', progress:0, timer:160,
+    scanAngle:-.5, scanSpeed:.016, watching:false
+  } : null;
+  G.isKissing=false; G.kissProgress=0; G.kissSuccess=false;
+  G.caught=false; G.caughtTimer=0;
+  G.safeToKiss=false; G.nearDanger=false;
+  G.particles=[]; G.floatingHearts=[];
+  curSprite=''; setSprite('normal');
+}
+
+/* ── START ──────────────────────────────────────────────── */
+function startGame() {
+  G.phase='playing'; G.level=1; G.hearts=3; G.score=0; G.frame=0;
+  buildStars(); initLevel(0);
+  document.getElementById('introScreen').classList.add('hidden');
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('scoreLabel').style.display='block';
+  document.getElementById('kissBtn').style.display='block';
+  document.getElementById('musicBtn').style.display='flex';
+  charWrap.style.display='block';
+  updateHUD(); showLevelToast();
+  tryPlayMusic();
+}
+
+function showLevelToast() {
+  const t=document.getElementById('levelToast');
+  t.innerHTML=`<div style="font-size:.55em;opacity:.7;margin-bottom:5px">NIVEL ${G.level}</div>${LEVELS[G.level-1].name}`;
+  t.style.display='block'; G.toastTimer=120;
+}
+function updateHUD() {
+  const h=G.hearts;
+  document.getElementById('heartsDisplay').textContent='❤️'.repeat(Math.max(h,0))+'🖤'.repeat(Math.max(3-h,0));
+  document.getElementById('levelLabel').innerHTML=`NIVEL ${G.level}<br><span style="font-size:.8em;opacity:.7">${LEVELS[G.level-1].name}</span>`;
+  document.getElementById('scoreLabel').textContent=G.score+' pts';
+}
+
+/* ── UPDATE ─────────────────────────────────────────────── */
+function update() {
+  if (G.phase!=='playing') return;
+  G.frame++; G.bgOffset+=.18;
+
+  const lv = LEVELS[G.level-1];
+
+  // Toast
+  if (G.toastTimer>0) { G.toastTimer--; if(!G.toastTimer) document.getElementById('levelToast').style.display='none'; }
+
+  // Guards
+  for (const g of G.guards) {
+    g.x += g.dir*g.speed;
+    if (g.x>=g.rMax){g.x=g.rMax;g.dir=-1;}
+    if (g.x<=g.rMin){g.x=g.rMin;g.dir= 1;}
+    g.facing=g.dir>0?'right':'left'; g.wingT+=.08;
+    const tc=W/2-g.x;
+    g.watching=(g.dir>0&&tc>0)||(g.dir<0&&tc<0);
+    g.alertPulse=g.watching?Math.min(g.alertPulse+.12,1):Math.max(g.alertPulse-.04,0);
+  }
+
+  // God Eye
+  if (G.godEye) {
+    const e=G.godEye; e.timer--;
+    if (e.timer<=0) {
+      const nx={closed:['opening',34],opening:['open',95+Math.random()*70|0],open:['closing',34],closing:['closed',130+Math.random()*90|0]};
+      [e.state,e.timer]=nx[e.state];
+    }
+    if      (e.state==='opening') e.progress=1-e.timer/34;
+    else if (e.state==='closing') e.progress=e.timer/34;
+    else if (e.state==='open')    e.progress=1;
+    else                          e.progress=0;
+    if (e.state==='open') {
+      e.scanAngle+=e.scanSpeed;
+      e.watching=Math.abs(Math.cos(e.scanAngle)*W*.45)<W*.13;
+    } else e.watching=false;
+  }
+
+  // Safe / danger
+  const guardSees = G.guards.some(g=>g.watching);
+  const eyeSees   = G.godEye?G.godEye.watching:false;
+  G.safeToKiss  = !guardSees && !eyeSees;
+  G.nearDanger  = !G.safeToKiss;
+
+  // Kiss button class
+  const btn=document.getElementById('kissBtn');
+  if (!G.isKissing&&!G.kissSuccess&&!G.caught)
+    btn.className=G.safeToKiss?'safe':'';
+
+  // Sprite states
+  if (!G.isKissing&&!G.kissSuccess&&!G.caught) {
+    if (guardSees||eyeSees) {
+      const veryClose=G.guards.some(g=>Math.abs(g.x-W/2)<W*.2&&g.watching);
+      setSprite(veryClose?'sobresalto':'confundido');
+    } else {
+      setSprite('normal');
+    }
+  }
+
+  // UI messages
+  const $safe=document.getElementById('safeMsg');
+  const $danger=document.getElementById('dangerMsg');
+  const showMessages=!G.isKissing&&!G.caught&&!G.kissSuccess;
+  $safe.style.display  = (showMessages&&G.safeToKiss) ?'block':'none';
+  $danger.style.display= (showMessages&&!G.safeToKiss)?'block':'none';
+
+  // Kissing
+  if (G.isKissing) {
+    if (!G.safeToKiss) {
+      doCaught();
+    } else {
+      G.kissProgress+=100/lv.kissDuration;
+      if (G.kissProgress>=100) doKissComplete();
+    }
+  }
+
+  // Progress bar
+  document.getElementById('progressWrap').style.display=G.isKissing?'block':'none';
+  if (G.isKissing) document.getElementById('progressFill').style.width=G.kissProgress+'%';
+
+  // Caught timer
+  if (G.caught) {
+    G.caughtTimer--;
+    if (G.caughtTimer<=0) {
+      G.caught=false;
+      document.getElementById('flashOverlay').style.background='rgba(255,30,30,0)';
+      if (G.hearts>0){btn.style.display='block';setSprite('normal');}
+    }
+  }
+
+  // Particles
+  G.particles=G.particles.filter(p=>p.life>0);
+  for(const p of G.particles){p.x+=p.vx;p.y+=p.vy;p.vy+=p.grav||0;p.vx*=.97;p.life--;p.alpha=p.life/p.maxLife;}
+
+  // Floating hearts
+  G.floatingHearts=G.floatingHearts.filter(h=>h.y>-60);
+  for(const h of G.floatingHearts){h.y-=h.speed;h.x+=Math.sin(h.wave)*.9;h.wave+=.05;h.alpha=Math.min(h.y/70,1);}
+  if((G.isKissing||G.kissSuccess)&&G.frame%10===0) {
+    G.floatingHearts.push({
+      x:W/2+(Math.random()-.5)*90,y:H*.54,
+      speed:1.3+Math.random()*1.5,wave:Math.random()*Math.PI*2,
+      size:14+Math.random()*14,alpha:1
+    });
+  }
+}
+
+/* ── GAME EVENTS ─────────────────────────────────────────── */
+function doCaught() {
+  G.isKissing=false;G.kissProgress=0;G.caught=true;G.caughtTimer=92;
+  G.hearts--;
+  setSprite('atrapados',true);
+  document.getElementById('kissBtn').style.display='none';
+  document.getElementById('flashOverlay').style.background='rgba(255,30,30,.4)';
+  updateHUD();
+  spawnBurst(W/2,H*.54,32,'#ff4444',false);
+  if(G.hearts<=0) setTimeout(()=>doGameOver(),1700);
+}
+
+function doKissComplete() {
+  G.isKissing=false;G.kissProgress=100;G.kissSuccess=true;
+  G.score+=100*G.level;
+  setSprite('ganaste');
+  document.getElementById('kissBtn').style.display='none';
+  document.getElementById('safeMsg').style.display='none';
+  spawnBurst(W/2,H*.54,70,'#ff69b4',true);
+  updateHUD();
+  setTimeout(()=>showLevelUp(),2400);
+}
+
+function showLevelUp(){
+  if(G.level>=LEVELS.length){doWin();return;}
+  G.phase='levelup';
+  document.getElementById('luBadge').textContent=`NIVEL ${G.level} SUPERADO`;
+  document.getElementById('luTitle').textContent='¡Beso Robado!';
+  document.getElementById('luDesc').textContent=LEVELS[G.level-1].nextDesc;
+  document.getElementById('luStars').textContent='⭐'.repeat(Math.min(G.level+1,5));
+  document.getElementById('levelupScreen').classList.remove('hidden');
+  ['hud','scoreLabel'].forEach(id=>document.getElementById(id).style.display='none');
+  charWrap.style.display='none';
+}
+
+function nextLevel(){
+  G.level++;G.phase='playing';G.kissSuccess=false;
+  initLevel(G.level-1);
+  document.getElementById('levelupScreen').classList.add('hidden');
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('scoreLabel').style.display='block';
+  document.getElementById('kissBtn').style.display='block';
+  charWrap.style.display='block';
+  updateHUD();showLevelToast();
+}
+
+function doGameOver(){
+  G.phase='gameover';
+  ['kissBtn','hud','scoreLabel','safeMsg','dangerMsg'].forEach(id=>
+    document.getElementById(id).style.display='none');
+  charWrap.style.display='none';
+  document.getElementById('goDesc').textContent=[
+    '¡Sera os ha visto en pleno beso!',
+    '¡Los serafines os rodearon sin misericordia!',
+    '¡El Ojo Divino nunca duerme!'
+  ][Math.min(G.level-1,2)];
+  document.getElementById('goScore').textContent=`Puntuación final: ${G.score} pts`;
+  document.getElementById('gameoverScreen').classList.remove('hidden');
+}
+
+function doWin(){
+  G.phase='win';
+  document.getElementById('winScore').textContent=`Puntuación: ${G.score} pts`;
+  document.getElementById('winScreen').classList.remove('hidden');
+  ['hud','scoreLabel'].forEach(id=>document.getElementById(id).style.display='none');
+  charWrap.style.display='none';
+}
+
+function restartGame(){
+  ['gameoverScreen','winScreen','levelupScreen'].forEach(id=>
+    document.getElementById(id).classList.add('hidden'));
+  ['safeMsg','dangerMsg','levelToast','progressWrap'].forEach(id=>
+    document.getElementById(id).style.display='none');
+  document.getElementById('flashOverlay').style.background='rgba(255,30,30,0)';
+  startGame();
+}
+
+/* ── PARTICLES ───────────────────────────────────────────── */
+function spawnBurst(x,y,n,color,isHearts){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,s=1.5+Math.random()*5;
+    G.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,grav:.07,
+      color,size:isHearts?11+Math.random()*10:4+Math.random()*7,
+      life:80,maxLife:80,alpha:1,isHeart:isHearts});
+  }
+}
+
+/* ── KISS ATTEMPT ────────────────────────────────────────── */
+function attemptKiss(){
+  if(G.phase!=='playing'||G.isKissing||G.kissSuccess||G.caught)return;
+  if(!G.safeToKiss){
+    document.getElementById('flashOverlay').style.background='rgba(255,120,0,.22)';
+    setTimeout(()=>document.getElementById('flashOverlay').style.background='rgba(255,30,30,0)',220);
+    setSprite('sobresalto',true);
+    return;
+  }
+  G.isKissing=true;G.kissProgress=0;
+  setSprite('beso');
+}
+
+document.getElementById('kissBtn').addEventListener('click',attemptKiss);
+document.getElementById('kissBtn').addEventListener('touchstart',(e)=>{e.preventDefault();attemptKiss();},{passive:false});
+
+// Also tap center of screen
+canvas.addEventListener('click',(e)=>{
+  if(G.phase!=='playing')return;
+  const dx=e.clientX-W/2,dy=e.clientY-H*.62;
+  if(dx*dx+dy*dy<120*120)attemptKiss();
+});
+canvas.addEventListener('touchend',(e)=>{
+  if(G.phase!=='playing')return;
+  const t=e.changedTouches[0];
+  const dx=t.clientX-W/2,dy=t.clientY-H*.62;
+  if(dx*dx+dy*dy<140*140){e.preventDefault();attemptKiss();}
+},{passive:false});
+
+/* ── DRAW ────────────────────────────────────────────────── */
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  drawStars();
+  if(G.phase==='intro')return;
+  if(G.godEye&&G.godEye.progress>0) drawGodEye();
+  for(const g of G.guards) drawGuard(g);
+  // Floating hearts
+  for(const h of G.floatingHearts){
+    ctx.save();ctx.globalAlpha=h.alpha*.9;
+    ctx.font=`${h.size}px serif`;ctx.textAlign='center';
+    ctx.fillText('💋',h.x,h.y);ctx.restore();
+  }
+  // Particles
+  for(const p of G.particles){
+    ctx.save();ctx.globalAlpha=p.alpha;
+    if(p.isHeart){ctx.font=`${p.size}px serif`;ctx.textAlign='center';ctx.fillText('💋',p.x,p.y);}
+    else{ctx.beginPath();ctx.arc(p.x,p.y,p.size/2,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();}
+    ctx.restore();
+  }
+  // Safe ring around character area
+  drawSafeRing();
+}
+
+function drawStars(){
+  for(const s of G.stars){
+    s.tw+=s.ts;
+    const a=.35+.65*(.5+.5*Math.sin(s.tw));
+    ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,245,200,${a})`;ctx.fill();
+  }
+}
+
+function drawSafeRing(){
+  if(G.caught||G.kissSuccess||G.phase!=='playing')return;
+  const sc=Math.min(W/820,1.5);
+  const cy=H*.68;
+  ctx.save();
+  ctx.strokeStyle=G.safeToKiss
+    ?`rgba(0,255,150,${.28+.18*Math.sin(G.frame*.18)})`
+    :`rgba(255,60,60,${.2+.11*Math.sin(G.frame*.14)})`;
+  ctx.lineWidth=2.5*sc;ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.ellipse(W/2,cy-20*sc,82*sc,40*sc,0,0,Math.PI*2);
+  ctx.stroke();ctx.restore();
+}
+
+/* ── GUARD DRAW ──────────────────────────────────────────── */
+function drawGuard(g){
+  ctx.save();
+  ctx.translate(g.x,g.y);
+  const sc=Math.min(W/900,1.3)*.78;
+  ctx.scale(sc,sc);
+  if(g.facing==='left')ctx.scale(-1,1);
+
+  const wf=Math.sin(g.wingT)*7, w=g.watching;
+
+  // Vision cone + alert glow
+  if(g.alertPulse>0){
+    ctx.save();
+    if(g.facing==='left')ctx.scale(-1,1);
+    ctx.beginPath();ctx.moveTo(12,-26);ctx.lineTo(148,-82);ctx.lineTo(148,32);ctx.closePath();
+    ctx.fillStyle=`rgba(${g.isSera?'255,80,210':'255,190,30'},${.09*g.alertPulse})`;ctx.fill();
+    const gg=ctx.createRadialGradient(60,-22,0,60,-22,118);
+    gg.addColorStop(0,`rgba(${g.isSera?'255,60,200':'255,190,30'},${.22*g.alertPulse})`);
+    gg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=gg;ctx.fillRect(-20,-108,260,175);
+    ctx.restore();
+  }
+
+  // Wings
+  ctx.beginPath();
+  ctx.moveTo(-5,-17);
+  ctx.bezierCurveTo(-58,-66+wf,-86,-13+wf,-64,22);
+  ctx.bezierCurveTo(-44,8,-20,-5,-5,-17);ctx.closePath();
+  ctx.fillStyle=g.isSera?(w?'rgba(255,190,255,.95)':'rgba(248,220,255,.92)')
+                        :(w?'rgba(255,228,155,.95)':'rgba(248,248,225,.92)');
+  ctx.fill();
+  for(let i=0;i<5;i++){
+    ctx.beginPath();
+    ctx.moveTo(-8-i*10,-17+i*7+wf*.3);ctx.lineTo(-26-i*10,4+i*7+wf*.3);
+    ctx.strokeStyle=g.isSera?'rgba(200,100,210,.35)':'rgba(200,180,80,.3)';
+    ctx.lineWidth=1;ctx.stroke();
+  }
+
+  // Robe
+  ctx.beginPath();
+  ctx.moveTo(-13,-29);ctx.lineTo(-15,25);
+  ctx.bezierCurveTo(-15,30,15,30,15,25);ctx.lineTo(13,-29);ctx.closePath();
+  ctx.fillStyle=g.isSera?(w?'#ffe0ff':'#f5e5ff'):(w?'#fff8e0':'#f5f0dc');
+  ctx.fill();
+  ctx.strokeStyle=g.isSera?'rgba(200,100,210,.28)':'rgba(200,170,80,.28)';
+  ctx.lineWidth=1;ctx.stroke();
+
+  // Head
+  ctx.beginPath();ctx.arc(0,-41,14,0,Math.PI*2);ctx.fillStyle='#f5deb3';ctx.fill();
+
+  // Halo
+  ctx.save();
+  ctx.beginPath();ctx.ellipse(0,-59,12,4,0,0,Math.PI*2);
+  ctx.strokeStyle=g.isSera?'#ff88ff':'#ffd700';
+  ctx.lineWidth=2.5;ctx.shadowBlur=12;
+  ctx.shadowColor=g.isSera?'#ff55ff':'#ffd700';
+  ctx.stroke();ctx.restore();
+
+  // Sera label
+  if(g.isSera){
+    ctx.save();
+    if(g.facing==='left')ctx.scale(-1,1);
+    ctx.font=`bold 10px 'Cinzel Decorative',serif`;
+    ctx.fillStyle=`rgba(255,170,255,${.68+.28*Math.sin(G.frame*.05)})`;
+    ctx.textAlign='center';ctx.fillText('SERA',0,-76);ctx.restore();
+  }
+
+  // Eyes
+  ctx.save();
+  const ec=w?(g.isSera?'#ff00cc':'#ff3300'):(g.isSera?'#cc55cc':'#2266aa');
+  if(w){ctx.shadowBlur=6;ctx.shadowColor=g.isSera?'#ff44dd':'#ff4400';}
+  ctx.beginPath();
+  ctx.ellipse(-4,-43,2.5,2,0,0,Math.PI*2);ctx.ellipse(4,-43,2.5,2,0,0,Math.PI*2);
+  ctx.fillStyle=ec;ctx.fill();ctx.restore();
+
+  // Alert brows
+  if(w){
+    ctx.save();ctx.strokeStyle='#442200';ctx.lineWidth=1.5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-6.5,-47);ctx.lineTo(-1.5,-49);
+    ctx.moveTo(1.5,-49);ctx.lineTo(6.5,-47);ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ── GOD EYE ─────────────────────────────────────────────── */
+function drawGodEye(){
+  const eye=G.godEye;
+  ctx.save(); ctx.translate(W/2,H*.07);
+  const ew=Math.min(W*.13,90), eh=ew*.38*eye.progress;
+
+  const gg=ctx.createRadialGradient(0,0,0,0,0,ew*2.8);
+  gg.addColorStop(0,`rgba(255,200,40,${.25*eye.progress})`);
+  gg.addColorStop(1,'rgba(255,200,40,0)');
+  ctx.fillStyle=gg;ctx.fillRect(-ew*3,-ew,ew*6,ew*2);
+
+  ctx.save();
+  ctx.beginPath();ctx.ellipse(0,0,ew,eh*1.2,0,Math.PI,0);ctx.fillStyle='rgba(255,248,215,.97)';ctx.fill();
+  ctx.beginPath();ctx.ellipse(0,0,ew,eh*1.2,0,0,Math.PI);ctx.fillStyle='rgba(255,248,215,.97)';ctx.fill();
+  ctx.beginPath();ctx.ellipse(0,0,ew,eh*1.2,0,0,Math.PI*2);ctx.strokeStyle='#ffd700';ctx.lineWidth=2;ctx.stroke();
+  ctx.restore();
+
+  if(eye.progress>.4){
+    ctx.beginPath();ctx.ellipse(0,0,eh*.82,eh*.82,0,0,Math.PI*2);ctx.fillStyle='#d85500';ctx.fill();
+    ctx.beginPath();ctx.ellipse(0,0,eh*.38,eh*.38,0,0,Math.PI*2);ctx.fillStyle='#070000';ctx.fill();
+    ctx.beginPath();ctx.ellipse(-eh*.14,-eh*.14,eh*.11,eh*.07,0,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.55)';ctx.fill();
+  }
+  if(eye.state==='open'&&eye.progress>.65){
+    ctx.save();ctx.rotate(eye.scanAngle);
+    const rg=ctx.createLinearGradient(0,0,W*.52,0);
+    rg.addColorStop(0,`rgba(255,180,30,${.55*eye.progress})`);
+    rg.addColorStop(.7,`rgba(255,180,30,${.1*eye.progress})`);
+    rg.addColorStop(1,'rgba(255,180,30,0)');
+    ctx.strokeStyle=rg;ctx.lineWidth=eye.watching?4:2.5;
+    ctx.shadowBlur=eye.watching?22:8;ctx.shadowColor='rgba(255,160,0,.5)';
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W*.52,0);ctx.stroke();ctx.restore();
+
+    ctx.save();ctx.font=`${Math.min(W*.015,12)}px 'Cinzel Decorative',serif`;
+    ctx.fillStyle=`rgba(255,215,100,${.52*eye.progress})`;
+    ctx.textAlign='center';ctx.fillText('OJO DIVINO',0,eh+18);ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ── LOOP ────────────────────────────────────────────────── */
+function loop(){ update(); draw(); requestAnimationFrame(loop); }
+buildStars(); loop();
+</script>
+</body>
+</html>
